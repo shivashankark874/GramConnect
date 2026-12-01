@@ -1,0 +1,6 @@
+{
+  "name": "GramConnect",
+  "description": "Digital civic platform connecting villagers with Gram Panchayat services, complaint tracking, villager portal, and role-based administrator dashboard in English, Kannada, and Hindi.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

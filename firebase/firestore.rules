@@ -1,0 +1,200 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Set Firebase Auth custom claim { admin: true } via Admin SDK for authorized Panchayat officials.
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.admin == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidWasteCategory(cat) {
+      return cat in [
+        'dry_waste',
+        'plastic_waste',
+        'wet_waste',
+        'roadside_dumping',
+        'community_hotspot'
+      ];
+    }
+
+    // 1. Existing GramConnect Complaints Collection
+    match /complaints/{complaintId} {
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'Submitted'
+        && request.resource.data.adminRemark == '';
+
+      allow read: if isSignedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow update: if isAdmin()
+        && request.resource.data.complaintId == resource.data.complaintId
+        && request.resource.data.userId == resource.data.userId;
+
+      allow delete: if false;
+    }
+
+    // 2. Clean & Earn: Waste Photo Reports
+    // Villagers can submit new reports in "Submitted" state with 0 rewardCoins and no scratch card.
+    // Verification, category approval, and status transitions must happen via Admin / Cloud Functions.
+    match /wasteReports/{reportId} {
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.reportId == reportId
+        && request.resource.data.status == 'Submitted'
+        && request.resource.data.rewardCoins == 0
+        && request.resource.data.verifiedCategory == null
+        && request.resource.data.scratchCardId == null
+        && isValidWasteCategory(request.resource.data.submittedCategory)
+        && request.resource.data.location is string
+        && request.resource.data.location.size() >= 3
+        && request.resource.data.location.size() <= 200
+        && request.resource.data.description is string
+        && request.resource.data.description.size() >= 10
+        && request.resource.data.description.size() <= 1000
+        && request.resource.data.photoUrl is string
+        && request.resource.data.photoUrl.size() > 0;
+
+      allow read: if isSignedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+
+      // Admin updates should be executed via trusted Cloud Function (verifyWasteReport)
+      // to keep wasteReports + scratchCards strictly atomic.
+      allow update, delete: if false;
+    }
+
+    // 3. Clean & Earn: Authoritative Category Reward Rules (500/600/700/800/900)
+    match /rewardRules/{categoryKey} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // 4. Clean & Earn: Digital Scratch Cards
+    // Created ONLY by trusted verifyWasteReport Cloud Function; redeemed ONLY via claimScratchCard.
+    match /scratchCards/{cardId} {
+      allow read: if isSignedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    // 5. Clean & Earn: Villager Coin Wallets
+    // Read-only for owner & admin. All credits/debits/refunds execute strictly in Cloud Functions.
+    match /coinWallets/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // 6. Clean & Earn: Immutable Coin Ledger Transactions
+    match /coinTransactions/{transactionId} {
+      allow read: if isSignedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    // 7. Clean & Earn: Prototype Reward Redemption Requests
+    // Created & reviewed strictly via requestRedemption / reviewRedemption Cloud Functions.
+    match /rewardRedemptions/{redemptionId} {
+      allow read: if isSignedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    // 8. Administrator Account Metadata (NEVER stores passwords)
+    // - Only verified admins may read/update their own non-role metadata.
+    // - Existing role, superAdmin/developer status, permissions, active state, and revocation status
+    //   are strictly immutable from the client (admins can NEVER promote themselves).
+    // - Privileged mutations execute strictly via trusted Firebase Admin SDK Cloud Functions.
+    function isSuperAdmin() {
+      return isSignedIn()
+        && (request.auth.token.superAdmin == true || request.auth.token.developer == true);
+    }
+
+    function hasNoPasswordField(data) {
+      return !('password' in data)
+        && !('passwordHash' in data)
+        && !('currentPassword' in data)
+        && !('newPassword' in data);
+    }
+
+    match /adminAccounts/{adminUid} {
+      allow read: if isSuperAdmin() || (isAdmin() && isOwner(adminUid));
+
+      allow create: if isAdmin()
+        && isOwner(adminUid)
+        && hasNoPasswordField(request.resource.data)
+        && request.resource.data.uid == request.auth.uid
+        && !('role' in request.resource.data)
+        && !('isSuperAdmin' in request.resource.data)
+        && !('isDeveloper' in request.resource.data)
+        && !('permissions' in request.resource.data)
+        && !('isActive' in request.resource.data)
+        && !('status' in request.resource.data);
+
+      allow update: if isAdmin()
+        && isOwner(adminUid)
+        && hasNoPasswordField(request.resource.data)
+        && request.resource.data.uid == resource.data.uid
+        && (!('role' in resource.data) || request.resource.data.role == resource.data.role)
+        && (!('isSuperAdmin' in resource.data) || request.resource.data.isSuperAdmin == resource.data.isSuperAdmin)
+        && (!('isDeveloper' in resource.data) || request.resource.data.isDeveloper == resource.data.isDeveloper)
+        && (!('permissions' in resource.data) || request.resource.data.permissions == resource.data.permissions)
+        && (!('isActive' in resource.data) || request.resource.data.isActive == resource.data.isActive)
+        && (!('status' in resource.data) || request.resource.data.status == resource.data.status);
+
+      allow delete: if false;
+    }
+
+    // 9. Immutable Administrator Audit Logs (NEVER stores passwords)
+    // - Only Super Admins / Developers may read the audit trail.
+    // - Verified admins may append self-service credential change records (no password fields).
+    // - Logs can never be altered or deleted from the client.
+    match /adminAuditLogs/{logId} {
+      allow read: if isSuperAdmin();
+
+      allow create: if isAdmin()
+        && hasNoPasswordField(request.resource.data)
+        && request.resource.data.actorId == request.auth.uid
+        && request.resource.data.action in [
+          'ADMIN_EMAIL_UPDATE_REQUESTED',
+          'ADMIN_EMAIL_VERIFIED',
+          'ADMIN_PASSWORD_CHANGED',
+          'ADMIN_PASSWORD_RESET_SENT'
+        ];
+
+      allow update, delete: if false;
+    }
+
+    // 10. Registered Villager Profiles (NEVER stores passwords; role strictly locked to 'villager')
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+
+      allow create: if isOwner(userId)
+        && hasNoPasswordField(request.resource.data)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.role == 'villager'
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() >= 2
+        && request.resource.data.fullName.size() <= 120
+        && request.resource.data.email is string
+        && request.resource.data.villageName is string
+        && request.resource.data.villageName.size() >= 2
+        && request.resource.data.villageName.size() <= 120;
+
+      allow update: if isOwner(userId)
+        && hasNoPasswordField(request.resource.data)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.role == resource.data.role;
+
+      allow delete: if false;
+    }
+  }
+}

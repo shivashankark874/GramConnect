@@ -1,0 +1,219 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Fraunces", "Noto Sans Kannada", "Noto Sans Devanagari", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Kannada", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root,
+html[data-theme="light"] {
+  --gc-input-bg: #ffffff;
+  --gc-input-bg-focus: #ffffff;
+  --gc-input-text: #0b172a;
+  --gc-input-placeholder: #64748b;
+  --gc-input-border: #cbd5e1;
+  --gc-input-border-focus: #0e9f6e;
+  --gc-input-caret: #0b172a;
+  --gc-input-option-bg: #ffffff;
+  --gc-input-option-text: #0b172a;
+  --gc-input-selection-bg: rgba(14, 159, 110, 0.22);
+  --gc-input-selection-text: #0b172a;
+}
+
+html.dark,
+html[data-theme="dark"] {
+  --gc-input-bg: #172235;
+  --gc-input-bg-focus: #1c2b42;
+  --gc-input-text: #ffffff;
+  --gc-input-placeholder: #aab6c8;
+  --gc-input-border: #40516a;
+  --gc-input-border-focus: #19c37d;
+  --gc-input-caret: #ffffff;
+  --gc-input-option-bg: #152238;
+  --gc-input-option-text: #f8fafc;
+  --gc-input-selection-bg: rgba(56, 189, 248, 0.35);
+  --gc-input-selection-text: #ffffff;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    color-scheme: light;
+  }
+
+  html.dark,
+  html[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  body {
+    transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  html.dark body {
+    letter-spacing: 0.006em;
+  }
+
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid #19C37D;
+    outline-offset: 2px;
+  }
+
+  /* Guaranteed readable theme-aware form controls across all pages */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]),
+  textarea,
+  select {
+    background-color: var(--gc-input-bg);
+    color: var(--gc-input-text);
+    caret-color: var(--gc-input-caret);
+    border-color: var(--gc-input-border);
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus,
+  textarea:focus,
+  select:focus {
+    background-color: var(--gc-input-bg-focus);
+    color: var(--gc-input-text);
+    caret-color: var(--gc-input-caret);
+    border-color: var(--gc-input-border-focus);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--gc-input-placeholder);
+    opacity: 1;
+  }
+
+  input::selection,
+  textarea::selection {
+    background-color: var(--gc-input-selection-bg);
+    color: var(--gc-input-selection-text);
+  }
+
+  select option,
+  select optgroup {
+    background-color: var(--gc-input-option-bg);
+    color: var(--gc-input-option-text);
+  }
+
+  /* Keep browser autofill readable in both dark and light modes */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  textarea:-webkit-autofill:hover,
+  textarea:-webkit-autofill:focus,
+  select:-webkit-autofill,
+  select:-webkit-autofill:hover,
+  select:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--gc-input-text);
+    caret-color: var(--gc-input-caret);
+    box-shadow: 0 0 0 1000px var(--gc-input-bg) inset;
+    transition: background-color 9999s ease-out 0s;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes pageFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: pageFadeIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes voiceWaveBar {
+  0%, 100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes voiceRippleRing {
+  0% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.48);
+    opacity: 0;
+  }
+}
+
+.voice-wave-bar {
+  transform-origin: center;
+  animation: voiceWaveBar 760ms ease-in-out infinite;
+}
+
+.voice-ripple-ring {
+  animation: voiceRippleRing 2.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes voiceGreetingEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes voiceBubbleFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.voice-greeting-enter {
+  animation: voiceGreetingEnter 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.voice-bubble-float {
+  animation:
+    voiceGreetingEnter 420ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    voiceBubbleFloat 3.6s ease-in-out 500ms infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .page-enter,
+  .voice-wave-bar,
+  .voice-ripple-ring,
+  .voice-greeting-enter,
+  .voice-bubble-float {
+    animation: none;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
